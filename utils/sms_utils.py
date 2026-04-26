@@ -1,31 +1,54 @@
 import pickle
 import re
 import os
-import nltk     # NLTK stopwords
+import nltk
 
-nltk_data_dir = os.path.join(os.path.dirname(__file__), "..", "nltk_data")
-os.makedirs(nltk_data_dir, exist_ok=True)
-nltk.data.path.append(os.path.abspath(nltk_data_dir))
+# ── Paths (always relative to THIS file, works on any server) ──────────────
+BASE_DIR      = os.path.dirname(os.path.abspath(__file__))
+MODELS_DIR    = os.path.join(BASE_DIR, "..", "models")
+NLTK_DATA_DIR = os.path.join(BASE_DIR, "..", "nltk_data")
+
+# ── NLTK setup ─────────────────────────────────────────────────────────────
+os.makedirs(NLTK_DATA_DIR, exist_ok=True)
+nltk.data.path.append(os.path.abspath(NLTK_DATA_DIR))
 
 try:
     from nltk.corpus import stopwords
     stop_words = set(stopwords.words('english'))
 except LookupError:
-    nltk.download('stopwords', download_dir=os.path.abspath(nltk_data_dir))
+    nltk.download('stopwords', download_dir=os.path.abspath(NLTK_DATA_DIR))
     from nltk.corpus import stopwords
     stop_words = set(stopwords.words('english'))
 
-# Load model
-with open("models/sms_model.pkl", "rb") as f:
+# ── Load model & vectorizer ────────────────────────────────────────────────
+MODEL_PATH      = os.path.join(MODELS_DIR, "sms_model.pkl")
+VECTORIZER_PATH = os.path.join(MODELS_DIR, "sms_vectorizer.pkl")
+
+for path, label in [(MODEL_PATH, "Model"), (VECTORIZER_PATH, "Vectorizer")]:
+    if not os.path.exists(path):
+        raise FileNotFoundError(
+            f"{label} not found at: {os.path.abspath(path)}\n"
+            f"  BASE_DIR  = {BASE_DIR}\n"
+            f"  CWD       = {os.getcwd()}\n"
+            f"  Ensure the .pkl files are committed to Git and not in .gitignore"
+        )
+
+with open(MODEL_PATH, "rb") as f:
     model = pickle.load(f)
 
-with open("models/sms_vectorizer.pkl", "rb") as f:
+with open(VECTORIZER_PATH, "rb") as f:
     vectorizer = pickle.load(f)
 
+# Sanity check — catches unfitted vectorizers saved by mistake
+if not hasattr(vectorizer, "idf_"):
+    raise ValueError(
+        "Loaded vectorizer is not fitted. "
+        "Re-run your training script and save the vectorizer AFTER calling fit_transform()."
+    )
 
+# ── Text cleaning ──────────────────────────────────────────────────────────
 def clean_text(text):
     text = text.lower()
-    # Keep currency symbols as words before stripping
     text = text.replace("₹", " rupees ").replace("$", " dollar ")
     text = re.sub(r'[^a-zA-Z\s]', ' ', text)
     words = text.split()
@@ -33,6 +56,7 @@ def clean_text(text):
     return " ".join(words)
 
 
+# ── ML score ───────────────────────────────────────────────────────────────
 def get_ml_score(text):
     cleaned    = clean_text(text)
     vectorized = vectorizer.transform([cleaned])
@@ -40,43 +64,37 @@ def get_ml_score(text):
     return float(prob)
 
 
+# ── Rule-based boost ───────────────────────────────────────────────────────
 def rule_boost(text):
     t       = text.lower()
     boost   = 0.0
     reasons = []
 
-    # — Prize / winning scams
     if re.search(r'\b(win|won|winner|prize|lucky draw)\b', t):
         boost += 0.15
         reasons.append("Prize or winning language detected")
 
-    # — Urgency
     if re.search(r'\b(urgent|immediately|expire|last chance|act now)\b', t):
         boost += 0.10
         reasons.append("Urgency language detected")
 
-    # — Action trigger
     if re.search(r'\b(click|tap|open|visit)\b', t) and \
        re.search(r'(http|www|link|\.com|\.in)', t):
         boost += 0.12
         reasons.append("Suspicious link with call-to-action")
 
-    # — Verification / credential phishing
     if re.search(r'\b(verify|otp|password|pin|credentials)\b', t):
         boost += 0.12
         reasons.append("Credential or OTP-related request")
 
-    # — Money / financial bait
     if re.search(r'(₹|\$|rupees|dollar|rs\.?\s*\d+|\d+\s*rs)', t):
         boost += 0.08
         reasons.append("Mentions money or financial reward")
 
-    # — Links
     if re.search(r'https?://|www\.', t):
         boost += 0.08
         reasons.append("Contains a URL")
 
-    # — Job scam cluster (needs multiple signals)
     job_keywords = [
         "earn", "daily", "income", "work from home",
         "job offer", "part time", "limited slots",
@@ -91,13 +109,13 @@ def rule_boost(text):
         boost += 0.20
         reasons.append("Possible job scam indicators")
 
-    # Hard cap so rules alone can't reach 1.0
     return min(boost, 0.50), reasons
 
 
+# ── Final prediction ───────────────────────────────────────────────────────
 def predict_sms(text, threshold=0.45):
-    ml_score          = get_ml_score(text)          
-    boost, reasons    = rule_boost(text)            
+    ml_score       = get_ml_score(text)
+    boost, reasons = rule_boost(text)
 
     final_score = min(ml_score * 0.70 + boost * 0.30 + boost, 1.0)
 

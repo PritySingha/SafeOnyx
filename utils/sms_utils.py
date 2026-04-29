@@ -21,8 +21,8 @@ except LookupError:
     stop_words = set(stopwords.words('english'))
 
 # ── Load model & vectorizer ────────────────────────────────────────────────
-MODEL_PATH      = os.path.join(MODELS_DIR, "sms_model.pkl")
-VECTORIZER_PATH = os.path.join(MODELS_DIR, "sms_vectorizer.pkl")
+MODEL_PATH      = os.path.join(MODELS_DIR, "sms_model.joblib")
+VECTORIZER_PATH = os.path.join(MODELS_DIR, "sms_vectorizer.joblib")
 
 for path, label in [(MODEL_PATH, "Model"), (VECTORIZER_PATH, "Vectorizer")]:
     if not os.path.exists(path):
@@ -30,14 +30,11 @@ for path, label in [(MODEL_PATH, "Model"), (VECTORIZER_PATH, "Vectorizer")]:
             f"{label} not found at: {os.path.abspath(path)}\n"
             f"  BASE_DIR  = {BASE_DIR}\n"
             f"  CWD       = {os.getcwd()}\n"
-            f"  Ensure the .pkl files are committed to Git and not in .gitignore"
+            f"  Ensure the .joblib files are committed to Git and not in .gitignore"
         )
 
-with open(MODEL_PATH, "rb") as f:
-    model = joblib.load(f)
-
-with open(VECTORIZER_PATH, "rb") as f:
-    vectorizer = joblib.load(f)
+model = joblib.load(MODEL_PATH)
+vectorizer = joblib.load(VECTORIZER_PATH)
 
 # Sanity check — catches unfitted vectorizers saved by mistake
 if not hasattr(vectorizer, "idf_"):

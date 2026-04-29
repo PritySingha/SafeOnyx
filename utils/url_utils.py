@@ -3,10 +3,10 @@ import re
 import pandas as pd
 import tldextract
 
-with open("models/url_model.pkl", "rb") as f:
+with open("models/url_model.joblib", "rb") as f:
     model = joblib.load(f)
 
-with open("models/url_columns.pkl", "rb") as f:
+with open("models/url_columns.joblib", "rb") as f:
     columns = joblib.load(f)
 
 # Suspicious TLDs

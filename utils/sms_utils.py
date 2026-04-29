@@ -1,4 +1,4 @@
-import pickle
+import joblib
 import re
 import os
 import nltk
@@ -34,10 +34,10 @@ for path, label in [(MODEL_PATH, "Model"), (VECTORIZER_PATH, "Vectorizer")]:
         )
 
 with open(MODEL_PATH, "rb") as f:
-    model = pickle.load(f)
+    model = joblib.load(f)
 
 with open(VECTORIZER_PATH, "rb") as f:
-    vectorizer = pickle.load(f)
+    vectorizer = joblib.load(f)
 
 # Sanity check — catches unfitted vectorizers saved by mistake
 if not hasattr(vectorizer, "idf_"):

@@ -58,6 +58,4 @@ if st.button("Analyze URL"):
             for r in reasons:
                 st.write(f"- {r}")
 
-st.markdown("### 🧪 Try Sample URLs")
-
 show_footer()

@@ -60,18 +60,4 @@ if st.button("Analyze URL"):
 
 st.markdown("### 🧪 Try Sample URLs")
 
-col1, col2 = st.columns(2)
-
-with col1:
-    if st.button("Test Genuine URL"):
-        test_url = "https://google.com"
-        label, score, reasons = predict_url(test_url)
-        st.info(f"{test_url} → {label} ({score}%)")
-
-with col2:
-    if st.button("Test Scam URL"):
-        test_url = "http://free-gift-win-now.com"
-        label, score, reasons = predict_url(test_url)
-        st.info(f"{test_url} → {label} ({score}%)")
-
 show_footer()
